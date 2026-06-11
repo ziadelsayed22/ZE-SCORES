@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تفاصيل ومباريات النادي</title>
+    <style>
+        :root {
+            --bg-dark: #121214;
+            --card-dark: #1a1a1e;
+            --accent-color: #ff4757;
+            --text-main: #ffffff;
+            --text-muted: #a4a4a8;
+            --border-color: #29292e;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .btn-back {
+            background: var(--card-dark);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .btn-back:hover { background: #252529; }
+
+        .team-header {
+            background: linear-gradient(135deg, #1e1e24, #111);
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            margin-bottom: 30px;
+        }
+
+        .team-header img {
+            width: 80px;
+            height: 80px;
+            object-fit: contain;
+        }
+
+        h2 { color: var(--text-main); margin-bottom: 20px; }
+
+        .matches-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-width: 80px 0px;
+            margin: 0 auto;
+        }
+
+        .match-row {
+            background: var(--card-dark);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .team-box {
+            flex: 1;
+            font-weight: bold;
+        }
+        .team-box.left { text-align: left; }
+        .team-box.right { text-align: right; }
+
+        .score-box {
+            background: #252529;
+            padding: 6px 15px;
+            border-radius: 4px;
+            font-weight: bold;
+            letter-spacing: 5px;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .match-info {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        .center-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .loading { text-align: center; color: var(--text-muted); padding: 50px; }
+    </style>
+</head>
+<body>
+
+    <a href="index.html" class="btn-back">⬅️ العودة للمركز الرئيسي</a>
+
+    <div class="team-header">
+        <h1 id="team-title">جاري تحميل النادي...</h1>
+    </div>
+
+    <h2>🗓️ جدول مباريات الفريق الكاملة</h2>
+    <div id="team-matches-container" class="matches-list">
+        <div class="loading">جاري سحب مباريات الفريق من الـ API...</div>
+    </div>
+
+    <script>
+        const API_KEY = "YOUR_API_KEY_HERE"; // 👈 حط الـ Token بتاعك هنا برضه
+
+        // 1. كود جافا سكريبت سحري لقرائة الـ ID والاسم من رابط الصفحة (URL)
+        const urlParams = new URLSearchParams(window.location.search);
+        const teamId = urlParams.get('id');
+        const teamName = urlParams.get('name');
+
+        if (teamName) {
+            document.getElementById("team-title").innerText = `⚽ مباريات نادي ${teamName}`;
+        }
+
+        // 2. جلب ماتشات الفريق ده بالذات
+        if (teamId) {
+            loadTeamMatches(teamId);
+        }
+
+        async function loadTeamMatches(id) {
+            const container = document.getElementById("team-matches-container");
+            try {
+                // مررنا رابط البروكسي عشان الـ CORS
+                const response = await fetch(`https://cors-anywhere.herokuapp.com/https://api.football-data.org/v4/teams/${id}/matches`, {
+                    headers: { 'X-Auth-Token': API_KEY }
+                });
+                const data = await response.json();
+
+                container.innerHTML = "";
+
+                if (!data.matches || data.matches.length === 0) {
+                    container.innerHTML = "<p class='loading'>لا توجد مباريات مسجلة لهذا الفريق.</p>";
+                    return;
+                }
+
+                // رص الماتشات
+                data.matches.forEach(match => {
+                    const matchDate = new Date(match.utcDate).toLocaleString('ar-EG', {
+                        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                    });
+
+                    const homeScore = match.score.fullTime.home !== null ? match.score.fullTime.home : "-";
+                    const awayScore = match.score.fullTime.away !== null ? match.score.fullTime.away : "-";
+
+                    const row = document.createElement("div");
+                    row.className = "match-row";
+                    row.innerHTML = `
+                        <div class="team-box left">${match.homeTeam.name}</div>
+                        <div class="center-meta">
+                            <div class="score-box">${homeScore}:${awayScore}</div>
+                            <div class="match-info">${match.status === 'FINISHED' ? '🏁 انتهت' : matchDate}</div>
+                        </div>
+                        <div class="team-box right">${match.awayTeam.name}</div>
+                    `;
+                    container.appendChild(row);
+                });
+
+            } catch (error) {
+                container.innerHTML = "<p style='color:red; text-align:center;'>حدث خطأ أثناء تحميل مباريات الفريق.</p>";
+            }
+        }
+    </script>
+</body>
+</html>
